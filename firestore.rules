@@ -1,0 +1,457 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCompanyProfile(data, userId) {
+      return data.userId == userId &&
+             data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 100 &&
+             data.industry is string && data.industry.size() >= 1 && data.industry.size() <= 80 &&
+             data.currency == 'VND' &&
+             data.annualRevenueMillion is number && data.annualRevenueMillion >= 0 &&
+             data.grossMarginPct is number && data.grossMarginPct >= 0 && data.grossMarginPct <= 100 &&
+             data.ebitdaMillion is number &&
+             data.seeded is bool;
+    }
+
+    function isValidBankAccount(data, userId) {
+      return data.userId == userId &&
+             data.bankName is string && data.bankName.size() >= 1 && data.bankName.size() <= 80 &&
+             data.accountNumberMasked is string && data.accountNumberMasked.size() >= 1 && data.accountNumberMasked.size() <= 32 &&
+             data.balanceMillion is number && data.balanceMillion >= 0 &&
+             data.accountType in ['CHECKING', 'RESERVE'];
+    }
+
+    function isValidBankTransaction(data, userId) {
+      return data.userId == userId &&
+             data.accountId is string && data.accountId.size() >= 1 && data.accountId.size() <= 128 &&
+             data.counterparty is string && data.counterparty.size() >= 1 && data.counterparty.size() <= 120 &&
+             data.direction in ['INFLOW', 'OUTFLOW'] &&
+             data.amountMillion is number && data.amountMillion > 0 &&
+             data.category in ['AR_COLLECTION', 'AP_PAYMENT', 'OPERATING_EXPENSE', 'LOAN_SERVICE', 'INVENTORY_PURCHASE', 'OTHER'] &&
+             data.reconciled is bool &&
+             data.txDateMillis is number && data.txDateMillis >= 0 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 300)) &&
+             (!('eventId' in data) || (data.eventId is string && data.eventId.size() <= 128));
+    }
+
+    function isValidInvoiceBill(data, userId) {
+      return data.userId == userId &&
+             data.ledgerType in ['AR', 'AP'] &&
+             data.counterparty is string && data.counterparty.size() >= 1 && data.counterparty.size() <= 120 &&
+             data.referenceNo is string && data.referenceNo.size() >= 1 && data.referenceNo.size() <= 60 &&
+             data.totalMillion is number && data.totalMillion > 0 &&
+             data.paidMillion is number && data.paidMillion >= 0 && data.paidMillion <= data.totalMillion &&
+             data.dueDaysOffset is number &&
+             data.status in ['OPEN', 'PARTIAL', 'PAID', 'OVERDUE'] &&
+             data.provenance is string && data.provenance.size() >= 1 && data.provenance.size() <= 120;
+    }
+
+    function isValidInventoryItem(data, userId) {
+      return data.userId == userId &&
+             data.skuCode is string && data.skuCode.size() >= 1 && data.skuCode.size() <= 60 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+             data.quantityUnits is number && data.quantityUnits >= 0 &&
+             data.valueMillion is number && data.valueMillion >= 0 &&
+             data.daysInStock is number && data.daysInStock >= 0 &&
+             data.annualCogsMillion is number && data.annualCogsMillion >= 0 &&
+             data.slowMoving is bool;
+    }
+
+    function isValidLoanFacility(data, userId) {
+      return data.userId == userId &&
+             data.lenderName is string && data.lenderName.size() >= 1 && data.lenderName.size() <= 100 &&
+             data.facilityType in ['WORKING_CAPITAL', 'TERM_LOAN', 'CREDIT_LINE'] &&
+             data.principalMillion is number && data.principalMillion > 0 &&
+             data.outstandingMillion is number && data.outstandingMillion >= 0 &&
+             data.annualInterestRatePct is number && data.annualInterestRatePct >= 0 && data.annualInterestRatePct <= 100 &&
+             data.monthlyPaymentMillion is number && data.monthlyPaymentMillion >= 0 &&
+             data.nextDueDays is number && data.nextDueDays >= 0 &&
+             data.status in ['ACTIVE', 'SETTLED'];
+    }
+
+    function isValidInboxProposal(data, userId) {
+      return data.userId == userId &&
+             data.sourceType in ['PHOTO_SCAN', 'CAMERA_SCAN', 'CSV_IMPORT', 'PDF_IMPORT', 'XLSX_IMPORT', 'MANUAL_DRAFT'] &&
+             data.targetModule in ['CASH', 'AR', 'AP', 'INVENTORY', 'DEBT'] &&
+             data.direction in ['INFLOW', 'OUTFLOW', 'ASSET', 'LIABILITY'] &&
+             data.counterparty is string && data.counterparty.size() >= 1 && data.counterparty.size() <= 120 &&
+             data.referenceNo is string && data.referenceNo.size() >= 1 && data.referenceNo.size() <= 60 &&
+             data.amountMillion is number && data.amountMillion > 0 &&
+             data.dueDaysOffset is number &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 400 &&
+             data.aiConfidence is number && data.aiConfidence >= 0 && data.aiConfidence <= 1 &&
+             data.validationStatus in ['VALID', 'WARNING', 'FLAGGED'] &&
+             data.validationNotes is string && data.validationNotes.size() <= 500 &&
+             data.status in ['PENDING', 'APPROVED', 'REJECTED'];
+    }
+
+    function isValidFinancialEvent(data, userId) {
+      return data.userId == userId &&
+             data.eventType in ['INVOICE_COMMIT', 'BILL_COMMIT', 'CASH_TX_COMMIT', 'INVENTORY_ADJUST', 'LOAN_REPAYMENT', 'RECONCILIATION', 'BATCH_IMPORT', 'REPORT_COMMIT'] &&
+             data.targetModule in ['CASH', 'AR', 'AP', 'INVENTORY', 'DEBT', 'REPORT'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.amountMillion is number &&
+             (!('sourceProposalId' in data) || (data.sourceProposalId is string && data.sourceProposalId.size() <= 128)) &&
+             data.provenance is string && data.provenance.size() >= 1 && data.provenance.size() <= 120 &&
+             data.actorEmail is string && data.actorEmail.size() >= 1 && data.actorEmail.size() <= 120;
+    }
+
+    function isValidAuditLog(data, userId) {
+      return data.userId == userId &&
+             data.action in ['WORKSPACE_SEEDED', 'WORKSPACE_CLEARED', 'BATCH_IMPORTED', 'PROPOSAL_CREATED', 'EVENT_APPROVED', 'EVENT_REJECTED', 'INVOICE_COLLECTED', 'BILL_PAID', 'LOAN_PAYMENT'] &&
+             data.entityType is string && data.entityType.size() >= 1 && data.entityType.size() <= 60 &&
+             data.entityId is string && data.entityId.size() >= 1 && data.entityId.size() <= 128 &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 300 &&
+             data.actorUid == request.auth.uid;
+    }
+
+    function isValidMonthlyFinancialReport(data, userId) {
+      return data.userId == userId &&
+             data.reportYear is number && data.reportYear >= 2000 && data.reportYear <= 2100 &&
+             data.reportMonth is number && data.reportMonth >= 1 && data.reportMonth <= 12 &&
+             data.periodKey is string && data.periodKey.size() == 7 &&
+             data.monthlyRevenueMillion is number && data.monthlyRevenueMillion >= 0 &&
+             data.monthlyCogsMillion is number && data.monthlyCogsMillion >= 0 &&
+             data.monthlyGrossProfitMillion is number &&
+             data.monthlyGrossMarginPct is number && data.monthlyGrossMarginPct >= 0 && data.monthlyGrossMarginPct <= 100 &&
+             data.monthlyOpexMillion is number && data.monthlyOpexMillion >= 0 &&
+             data.monthlyEbitdaMillion is number &&
+             data.monthlyNetProfitMillion is number &&
+             data.ytdRevenueMillion is number && data.ytdRevenueMillion >= 0 &&
+             data.ytdGrossProfitMillion is number &&
+             data.ytdGrossMarginPct is number && data.ytdGrossMarginPct >= 0 && data.ytdGrossMarginPct <= 100 &&
+             data.ytdEbitdaMillion is number &&
+             data.ytdNetProfitMillion is number &&
+             data.ytdSource in ['EXTRACTED', 'COMPUTED'] &&
+             data.sourceFile is string && data.sourceFile.size() >= 1 && data.sourceFile.size() <= 120 &&
+             data.provenance is string && data.provenance.size() >= 1 && data.provenance.size() <= 120;
+    }
+
+    function isValidCfoStructuredResponse(resp) {
+      return resp is map &&
+             resp.keys().hasAll([
+               'headline', 'executiveSummary', 'targetCashMillion', 'horizonLabel',
+               'confidenceScore', 'kpiHighlights', 'formulas', 'inventoryClearance',
+               'weeklySchedule', 'assumptions', 'dataSources', 'missingDataRequests', 'regulatoryNotes'
+             ]) &&
+             resp.keys().hasOnly([
+               'headline', 'executiveSummary', 'targetCashMillion', 'horizonLabel',
+               'confidenceScore', 'kpiHighlights', 'formulas', 'inventoryClearance',
+               'weeklySchedule', 'assumptions', 'dataSources', 'missingDataRequests', 'regulatoryNotes'
+             ]) &&
+             resp.headline is string && resp.headline.size() >= 1 && resp.headline.size() <= 400 &&
+             resp.executiveSummary is string && resp.executiveSummary.size() >= 1 && resp.executiveSummary.size() <= 4000 &&
+             resp.targetCashMillion is number && resp.targetCashMillion >= 0 &&
+             resp.horizonLabel is string && resp.horizonLabel.size() <= 120 &&
+             resp.confidenceScore is number && resp.confidenceScore >= 0 && resp.confidenceScore <= 1 &&
+             resp.kpiHighlights is list && resp.kpiHighlights.size() <= 12 &&
+             resp.formulas is list && resp.formulas.size() <= 10 &&
+             resp.inventoryClearance is list && resp.inventoryClearance.size() <= 25 &&
+             resp.weeklySchedule is list && resp.weeklySchedule.size() <= 25 &&
+             resp.assumptions is list && resp.assumptions.size() <= 15 &&
+             resp.dataSources is list && resp.dataSources.size() <= 15 &&
+             resp.missingDataRequests is list && resp.missingDataRequests.size() <= 15 &&
+             resp.regulatoryNotes is list && resp.regulatoryNotes.size() <= 15;
+    }
+
+    function isValidCfoRecommendation(rec) {
+      return rec is map &&
+             rec.keys().hasAll([
+               'response', 'totalBookReleaseMillion', 'totalSalesProceedsMillion',
+               'totalExpectedCashMillion', 'totalCashCollectedMillion', 'totalClearancePnlMillion',
+               'allocationGapMillion', 'cashShortfallMillion', 'allRulesPassed',
+               'checks', 'regulatoryMarketBrief', 'groundedSources', 'searchQueriesUsed', 'modelId'
+             ]) &&
+             rec.keys().hasOnly([
+               'response', 'totalBookReleaseMillion', 'totalSalesProceedsMillion',
+               'totalExpectedCashMillion', 'totalCashCollectedMillion', 'totalClearancePnlMillion',
+               'allocationGapMillion', 'cashShortfallMillion', 'allRulesPassed',
+               'checks', 'regulatoryMarketBrief', 'groundedSources', 'searchQueriesUsed', 'modelId'
+             ]) &&
+             isValidCfoStructuredResponse(rec.response) &&
+             rec.totalBookReleaseMillion is number &&
+             rec.totalSalesProceedsMillion is number &&
+             rec.totalExpectedCashMillion is number &&
+             rec.totalCashCollectedMillion is number &&
+             rec.totalClearancePnlMillion is number &&
+             rec.allocationGapMillion is number &&
+             rec.cashShortfallMillion is number &&
+             rec.allRulesPassed is bool &&
+             rec.checks is list && rec.checks.size() <= 12 &&
+             rec.regulatoryMarketBrief is string && rec.regulatoryMarketBrief.size() <= 4000 &&
+             rec.groundedSources is list && rec.groundedSources.size() <= 12 &&
+             rec.searchQueriesUsed is list && rec.searchQueriesUsed.size() <= 12 &&
+             rec.modelId is string && rec.modelId.size() >= 1 && rec.modelId.size() <= 64;
+    }
+
+    function isValidAiCfoMessage(data, userId) {
+      return data.userId == userId &&
+             data.senderRole in ['USER', 'ASSISTANT'] &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 4000 &&
+             data.modelId is string && data.modelId.size() >= 1 && data.modelId.size() <= 64 &&
+             data.clientTimestampMillis is number && data.clientTimestampMillis >= 0 &&
+             (
+               (data.senderRole == 'USER' && !('recommendation' in data)) ||
+               (data.senderRole == 'ASSISTANT' && 'recommendation' in data && isValidCfoRecommendation(data.recommendation))
+             );
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'companyName', 'industry', 'currency', 'annualRevenueMillion', 'grossMarginPct', 'ebitdaMillion', 'seeded', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'companyName', 'industry', 'currency', 'annualRevenueMillion', 'grossMarginPct', 'ebitdaMillion', 'seeded', 'createdAt', 'updatedAt']) &&
+                       isValidCompanyProfile(incoming(), userId) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidCompanyProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['companyName', 'industry', 'annualRevenueMillion', 'grossMarginPct', 'ebitdaMillion', 'seeded', 'updatedAt']);
+
+      allow delete: if false;
+
+      match /bank_accounts/{accountId} {
+        allow get: if isOwner(userId) && isValidId(accountId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(accountId) &&
+                         incoming().keys().hasAll(['userId', 'bankName', 'accountNumberMasked', 'balanceMillion', 'accountType', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'bankName', 'accountNumberMasked', 'balanceMillion', 'accountType', 'createdAt', 'updatedAt']) &&
+                         isValidBankAccount(incoming(), userId) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+        allow update: if isOwner(userId) &&
+                         isValidId(accountId) &&
+                         isValidBankAccount(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['bankName', 'accountNumberMasked', 'balanceMillion', 'accountType', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(accountId);
+      }
+
+      match /bank_transactions/{txId} {
+        allow get: if isOwner(userId) && isValidId(txId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(txId) &&
+                         incoming().keys().hasAll(['userId', 'accountId', 'counterparty', 'direction', 'amountMillion', 'category', 'reconciled', 'txDateMillis', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'accountId', 'counterparty', 'direction', 'amountMillion', 'category', 'reconciled', 'txDateMillis', 'note', 'eventId', 'createdAt', 'updatedAt']) &&
+                         isValidBankTransaction(incoming(), userId) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+        allow update: if isOwner(userId) &&
+                         isValidId(txId) &&
+                         isValidBankTransaction(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['reconciled', 'note', 'eventId', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(txId);
+      }
+
+      match /invoices_bills/{docId} {
+        allow get: if isOwner(userId) && isValidId(docId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(docId) &&
+                         incoming().keys().hasAll(['userId', 'ledgerType', 'counterparty', 'referenceNo', 'totalMillion', 'paidMillion', 'dueDaysOffset', 'status', 'provenance', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'ledgerType', 'counterparty', 'referenceNo', 'totalMillion', 'paidMillion', 'dueDaysOffset', 'status', 'provenance', 'createdAt', 'updatedAt']) &&
+                         isValidInvoiceBill(incoming(), userId) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+        allow update: if isOwner(userId) &&
+                         isValidId(docId) &&
+                         isValidInvoiceBill(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['paidMillion', 'dueDaysOffset', 'status', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(docId);
+      }
+
+      match /inventory_items/{itemId} {
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(itemId) &&
+                         incoming().keys().hasAll(['userId', 'skuCode', 'name', 'category', 'quantityUnits', 'valueMillion', 'daysInStock', 'annualCogsMillion', 'slowMoving', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'skuCode', 'name', 'category', 'quantityUnits', 'valueMillion', 'daysInStock', 'annualCogsMillion', 'slowMoving', 'createdAt', 'updatedAt']) &&
+                         isValidInventoryItem(incoming(), userId) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+        allow update: if isOwner(userId) &&
+                         isValidId(itemId) &&
+                         isValidInventoryItem(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['quantityUnits', 'valueMillion', 'daysInStock', 'annualCogsMillion', 'slowMoving', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(itemId);
+      }
+
+      match /loans/{loanId} {
+        allow get: if isOwner(userId) && isValidId(loanId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(loanId) &&
+                         incoming().keys().hasAll(['userId', 'lenderName', 'facilityType', 'principalMillion', 'outstandingMillion', 'annualInterestRatePct', 'monthlyPaymentMillion', 'nextDueDays', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'lenderName', 'facilityType', 'principalMillion', 'outstandingMillion', 'annualInterestRatePct', 'monthlyPaymentMillion', 'nextDueDays', 'status', 'createdAt', 'updatedAt']) &&
+                         isValidLoanFacility(incoming(), userId) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+        allow update: if isOwner(userId) &&
+                         isValidId(loanId) &&
+                         isValidLoanFacility(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['outstandingMillion', 'annualInterestRatePct', 'monthlyPaymentMillion', 'nextDueDays', 'status', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(loanId);
+      }
+
+      match /inbox_proposals/{proposalId} {
+        allow get: if isOwner(userId) && isValidId(proposalId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(proposalId) &&
+                         incoming().keys().hasAll(['userId', 'sourceType', 'targetModule', 'direction', 'counterparty', 'referenceNo', 'amountMillion', 'dueDaysOffset', 'summary', 'aiConfidence', 'validationStatus', 'validationNotes', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'sourceType', 'targetModule', 'direction', 'counterparty', 'referenceNo', 'amountMillion', 'dueDaysOffset', 'summary', 'aiConfidence', 'validationStatus', 'validationNotes', 'status', 'createdAt', 'updatedAt']) &&
+                         isValidInboxProposal(incoming(), userId) &&
+                         incoming().status == 'PENDING' &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+        allow update: if isOwner(userId) &&
+                         isValidId(proposalId) &&
+                         isValidInboxProposal(incoming(), userId) &&
+                         existing().status == 'PENDING' &&
+                         incoming().status in ['APPROVED', 'REJECTED'] &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(proposalId);
+      }
+
+      match /financial_events/{eventId} {
+        allow get: if isOwner(userId) && isValidId(eventId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(eventId) &&
+                         incoming().keys().hasAll(['userId', 'eventType', 'targetModule', 'title', 'amountMillion', 'provenance', 'actorEmail', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'eventType', 'targetModule', 'title', 'amountMillion', 'sourceProposalId', 'provenance', 'actorEmail', 'createdAt']) &&
+                         isValidFinancialEvent(incoming(), userId) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+
+        allow update, delete: if false;
+      }
+
+      match /audit_logs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(logId) &&
+                         incoming().keys().hasAll(['userId', 'action', 'entityType', 'entityId', 'summary', 'actorUid', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'action', 'entityType', 'entityId', 'summary', 'actorUid', 'createdAt']) &&
+                         isValidAuditLog(incoming(), userId) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+
+        allow update, delete: if false;
+      }
+
+      match /financial_reports/{reportId} {
+        allow get: if isOwner(userId) && isValidId(reportId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(reportId) &&
+                         incoming().keys().hasAll(['userId', 'reportYear', 'reportMonth', 'periodKey', 'monthlyRevenueMillion', 'monthlyCogsMillion', 'monthlyGrossProfitMillion', 'monthlyGrossMarginPct', 'monthlyOpexMillion', 'monthlyEbitdaMillion', 'monthlyNetProfitMillion', 'ytdRevenueMillion', 'ytdGrossProfitMillion', 'ytdGrossMarginPct', 'ytdEbitdaMillion', 'ytdNetProfitMillion', 'ytdSource', 'sourceFile', 'provenance', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'reportYear', 'reportMonth', 'periodKey', 'monthlyRevenueMillion', 'monthlyCogsMillion', 'monthlyGrossProfitMillion', 'monthlyGrossMarginPct', 'monthlyOpexMillion', 'monthlyEbitdaMillion', 'monthlyNetProfitMillion', 'ytdRevenueMillion', 'ytdGrossProfitMillion', 'ytdGrossMarginPct', 'ytdEbitdaMillion', 'ytdNetProfitMillion', 'ytdSource', 'sourceFile', 'provenance', 'createdAt', 'updatedAt']) &&
+                         isValidMonthlyFinancialReport(incoming(), userId) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+        allow update: if isOwner(userId) &&
+                         isValidId(reportId) &&
+                         isValidMonthlyFinancialReport(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().reportYear == existing().reportYear &&
+                         incoming().reportMonth == existing().reportMonth &&
+                         incoming().periodKey == existing().periodKey &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['monthlyRevenueMillion', 'monthlyCogsMillion', 'monthlyGrossProfitMillion', 'monthlyGrossMarginPct', 'monthlyOpexMillion', 'monthlyEbitdaMillion', 'monthlyNetProfitMillion', 'ytdRevenueMillion', 'ytdGrossProfitMillion', 'ytdGrossMarginPct', 'ytdEbitdaMillion', 'ytdNetProfitMillion', 'ytdSource', 'sourceFile', 'provenance', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(reportId);
+      }
+
+      match /ai_cfo_messages/{messageId} {
+        allow get: if isOwner(userId) && isValidId(messageId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(messageId) &&
+                         incoming().keys().hasAll(['userId', 'senderRole', 'text', 'modelId', 'clientTimestampMillis', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'senderRole', 'text', 'modelId', 'clientTimestampMillis', 'recommendation', 'createdAt']) &&
+                         isValidAiCfoMessage(incoming(), userId) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(messageId);
+      }
+    }
+  }
+}

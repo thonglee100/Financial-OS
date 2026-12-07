@@ -1,0 +1,6 @@
+{
+  "name": "Financial OS",
+  "description": "AI-native Financial Operating System for Vietnamese SMEs",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

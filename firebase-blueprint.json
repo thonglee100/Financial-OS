@@ -1,0 +1,299 @@
+{
+  "entities": {
+    "CompanyProfile": {
+      "title": "CompanyProfile",
+      "description": "SME organization financial baseline and profile",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase UID" },
+        "companyName": { "type": "string", "description": "Company display name" },
+        "industry": { "type": "string", "description": "SME industry sector" },
+        "currency": { "type": "string", "enum": ["VND"] },
+        "annualRevenueMillion": { "type": "number", "description": "Annual revenue in million VND" },
+        "grossMarginPct": { "type": "number", "description": "Gross margin percentage" },
+        "ebitdaMillion": { "type": "number", "description": "Annual EBITDA in million VND" },
+        "seeded": { "type": "boolean", "description": "Whether starter ABC Distribution data was seeded" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": [
+        "userId", "companyName", "industry", "currency",
+        "annualRevenueMillion", "grossMarginPct", "ebitdaMillion",
+        "seeded", "createdAt", "updatedAt"
+      ]
+    },
+    "BankAccount": {
+      "title": "BankAccount",
+      "description": "Corporate bank account cash position",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "bankName": { "type": "string" },
+        "accountNumberMasked": { "type": "string" },
+        "balanceMillion": { "type": "number" },
+        "accountType": { "type": "string", "enum": ["CHECKING", "RESERVE"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "bankName", "accountNumberMasked", "balanceMillion", "accountType", "createdAt", "updatedAt"]
+    },
+    "BankTransaction": {
+      "title": "BankTransaction",
+      "description": "Cash inflow or outflow transaction",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "accountId": { "type": "string" },
+        "counterparty": { "type": "string" },
+        "direction": { "type": "string", "enum": ["INFLOW", "OUTFLOW"] },
+        "amountMillion": { "type": "number" },
+        "category": {
+          "type": "string",
+          "enum": ["AR_COLLECTION", "AP_PAYMENT", "OPERATING_EXPENSE", "LOAN_SERVICE", "INVENTORY_PURCHASE", "OTHER"]
+        },
+        "reconciled": { "type": "boolean" },
+        "txDateMillis": { "type": "integer" },
+        "note": { "type": "string" },
+        "eventId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "accountId", "counterparty", "direction",
+        "amountMillion", "category", "reconciled", "txDateMillis",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "InvoiceBill": {
+      "title": "InvoiceBill",
+      "description": "Accounts Receivable invoice or Accounts Payable bill",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "ledgerType": { "type": "string", "enum": ["AR", "AP"] },
+        "counterparty": { "type": "string" },
+        "referenceNo": { "type": "string" },
+        "totalMillion": { "type": "number" },
+        "paidMillion": { "type": "number" },
+        "dueDaysOffset": { "type": "integer" },
+        "status": { "type": "string", "enum": ["OPEN", "PARTIAL", "PAID", "OVERDUE"] },
+        "provenance": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "ledgerType", "counterparty", "referenceNo",
+        "totalMillion", "paidMillion", "dueDaysOffset", "status",
+        "provenance", "createdAt", "updatedAt"
+      ]
+    },
+    "InventoryItem": {
+      "title": "InventoryItem",
+      "description": "Inventory SKU and working capital lockup",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "skuCode": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "quantityUnits": { "type": "integer" },
+        "valueMillion": { "type": "number" },
+        "daysInStock": { "type": "integer" },
+        "annualCogsMillion": { "type": "number" },
+        "slowMoving": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "skuCode", "name", "category", "quantityUnits",
+        "valueMillion", "daysInStock", "annualCogsMillion", "slowMoving",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "LoanFacility": {
+      "title": "LoanFacility",
+      "description": "Corporate loan and debt service obligation",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "lenderName": { "type": "string" },
+        "facilityType": { "type": "string", "enum": ["WORKING_CAPITAL", "TERM_LOAN", "CREDIT_LINE"] },
+        "principalMillion": { "type": "number" },
+        "outstandingMillion": { "type": "number" },
+        "annualInterestRatePct": { "type": "number" },
+        "monthlyPaymentMillion": { "type": "number" },
+        "nextDueDays": { "type": "integer" },
+        "status": { "type": "string", "enum": ["ACTIVE", "SETTLED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "lenderName", "facilityType", "principalMillion",
+        "outstandingMillion", "annualInterestRatePct", "monthlyPaymentMillion",
+        "nextDueDays", "status", "createdAt", "updatedAt"
+      ]
+    },
+    "InboxProposal": {
+      "title": "InboxProposal",
+      "description": "AI-extracted canonical proposal awaiting human approval before ledger commit",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "sourceType": { "type": "string", "enum": ["PHOTO_SCAN", "CAMERA_SCAN", "CSV_IMPORT", "PDF_IMPORT", "XLSX_IMPORT", "MANUAL_DRAFT"] },
+        "targetModule": { "type": "string", "enum": ["CASH", "AR", "AP", "INVENTORY", "DEBT"] },
+        "direction": { "type": "string", "enum": ["INFLOW", "OUTFLOW", "ASSET", "LIABILITY"] },
+        "counterparty": { "type": "string" },
+        "referenceNo": { "type": "string" },
+        "amountMillion": { "type": "number" },
+        "dueDaysOffset": { "type": "integer" },
+        "summary": { "type": "string" },
+        "aiConfidence": { "type": "number" },
+        "validationStatus": { "type": "string", "enum": ["VALID", "WARNING", "FLAGGED"] },
+        "validationNotes": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "sourceType", "targetModule", "direction",
+        "counterparty", "referenceNo", "amountMillion", "dueDaysOffset",
+        "summary", "aiConfidence", "validationStatus", "validationNotes",
+        "status", "createdAt", "updatedAt"
+      ]
+    },
+    "FinancialEvent": {
+      "title": "FinancialEvent",
+      "description": "Immutable committed financial event linking source documents to the Financial Engine",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "eventType": {
+          "type": "string",
+          "enum": ["INVOICE_COMMIT", "BILL_COMMIT", "CASH_TX_COMMIT", "INVENTORY_ADJUST", "LOAN_REPAYMENT", "RECONCILIATION", "BATCH_IMPORT", "REPORT_COMMIT"]
+        },
+        "targetModule": { "type": "string", "enum": ["CASH", "AR", "AP", "INVENTORY", "DEBT", "REPORT"] },
+        "title": { "type": "string" },
+        "amountMillion": { "type": "number" },
+        "sourceProposalId": { "type": "string" },
+        "provenance": { "type": "string" },
+        "actorEmail": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "eventType", "targetModule", "title", "amountMillion", "provenance", "actorEmail", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable audit trail for governance and provenance",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "action": {
+          "type": "string",
+          "enum": ["WORKSPACE_SEEDED", "WORKSPACE_CLEARED", "BATCH_IMPORTED", "PROPOSAL_CREATED", "EVENT_APPROVED", "EVENT_REJECTED", "INVOICE_COLLECTED", "BILL_PAID", "LOAN_PAYMENT"]
+        },
+        "entityType": { "type": "string" },
+        "entityId": { "type": "string" },
+        "summary": { "type": "string" },
+        "actorUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "action", "entityType", "entityId", "summary", "actorUid", "createdAt"]
+    },
+    "MonthlyFinancialReport": {
+      "title": "MonthlyFinancialReport",
+      "description": "Monthly and Year-To-Date (YTD) cumulative P&L financial report record",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "reportYear": { "type": "integer" },
+        "reportMonth": { "type": "integer" },
+        "periodKey": { "type": "string" },
+        "monthlyRevenueMillion": { "type": "number" },
+        "monthlyCogsMillion": { "type": "number" },
+        "monthlyGrossProfitMillion": { "type": "number" },
+        "monthlyGrossMarginPct": { "type": "number" },
+        "monthlyOpexMillion": { "type": "number" },
+        "monthlyEbitdaMillion": { "type": "number" },
+        "monthlyNetProfitMillion": { "type": "number" },
+        "ytdRevenueMillion": { "type": "number" },
+        "ytdGrossProfitMillion": { "type": "number" },
+        "ytdGrossMarginPct": { "type": "number" },
+        "ytdEbitdaMillion": { "type": "number" },
+        "ytdNetProfitMillion": { "type": "number" },
+        "ytdSource": { "type": "string", "enum": ["EXTRACTED", "COMPUTED"] },
+        "sourceFile": { "type": "string" },
+        "provenance": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "reportYear", "reportMonth", "periodKey",
+        "monthlyRevenueMillion", "monthlyCogsMillion", "monthlyGrossProfitMillion", "monthlyGrossMarginPct",
+        "monthlyOpexMillion", "monthlyEbitdaMillion", "monthlyNetProfitMillion",
+        "ytdRevenueMillion", "ytdGrossProfitMillion", "ytdGrossMarginPct", "ytdEbitdaMillion", "ytdNetProfitMillion",
+        "ytdSource", "sourceFile", "provenance", "createdAt", "updatedAt"
+      ]
+    },
+    "AiCfoMessage": {
+      "title": "AiCfoMessage",
+      "description": "Persisted AI CFO conversation message (USER prompt or validated ASSISTANT recommendation)",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "senderRole": { "type": "string", "enum": ["USER", "ASSISTANT"] },
+        "text": { "type": "string" },
+        "modelId": { "type": "string" },
+        "clientTimestampMillis": { "type": "integer" },
+        "recommendation": { "type": "object", "description": "Validated structured CFO recommendation payload (ASSISTANT only)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation" }
+      },
+      "required": ["userId", "senderRole", "text", "modelId", "clientTimestampMillis", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/CompanyProfile" },
+      "description": "Authenticated user's SME company profile"
+    },
+    "/users/{userId}/bank_accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/BankAccount" },
+      "description": "Corporate bank accounts"
+    },
+    "/users/{userId}/bank_transactions/{txId}": {
+      "schema": { "$ref": "#/entities/BankTransaction" },
+      "description": "Bank cash transactions"
+    },
+    "/users/{userId}/invoices_bills/{docId}": {
+      "schema": { "$ref": "#/entities/InvoiceBill" },
+      "description": "Accounts receivable invoices and accounts payable bills"
+    },
+    "/users/{userId}/inventory_items/{itemId}": {
+      "schema": { "$ref": "#/entities/InventoryItem" },
+      "description": "Inventory SKUs and working capital valuation"
+    },
+    "/users/{userId}/loans/{loanId}": {
+      "schema": { "$ref": "#/entities/LoanFacility" },
+      "description": "Active and settled loan facilities"
+    },
+    "/users/{userId}/inbox_proposals/{proposalId}": {
+      "schema": { "$ref": "#/entities/InboxProposal" },
+      "description": "Financial Inbox proposals awaiting review"
+    },
+    "/users/{userId}/financial_events/{eventId}": {
+      "schema": { "$ref": "#/entities/FinancialEvent" },
+      "description": "Append-only committed financial events"
+    },
+    "/users/{userId}/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Append-only governance audit logs"
+    },
+    "/users/{userId}/financial_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/MonthlyFinancialReport" },
+      "description": "Monthly and YTD cumulative P&L financial reports"
+    },
+    "/users/{userId}/ai_cfo_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/AiCfoMessage" },
+      "description": "Persisted AI CFO conversation history per user"
+    }
+  }
+}
